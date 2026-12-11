@@ -26,6 +26,9 @@ button.s{background:#1d2650;font-size:13px;padding:8px 12px}
 .box img.lg{width:90px;height:90px}
 input,textarea{width:100%;padding:12px;border-radius:12px;border:1px solid #2a3570;background:#0e1535;color:#fff;font-family:inherit;font-size:16px}
 .tabs{display:flex;gap:8px;width:100%}.tabs button{flex:1;background:#1d2650;padding:10px}.tabs button.on{background:linear-gradient(135deg,#3b82f6,#8b5cf6)}
+.pbar{width:100%;height:10px;background:#1d2650;border-radius:6px;overflow:hidden}.pbar div{height:100%;width:0;background:linear-gradient(90deg,#3b82f6,#8b5cf6);transition:width .3s}
+.m{animation:pop .2s ease}@keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+button:disabled{opacity:.5}
 .err{color:#ff7b7b;min-height:20px;font-size:14px;text-align:center}
 #app{justify-content:flex-start;padding:0;align-items:stretch}
 .top{display:flex;align-items:center;gap:10px;padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top,0px));background:#0d1433;border-bottom:1px solid #1f2a60}
@@ -82,6 +85,22 @@ input,textarea{width:100%;padding:12px;border-radius:12px;border:1px solid #2a35
   </div>
 </div>
 
+<div class="scr" id="boot">
+  <div class="box">
+    <img class="lg" id="blogo" alt="">
+    <h1 style="font-size:26px">تجهيز مصري</h1>
+    <div class="sub" style="text-align:center">أول مرة بس بيتحمّل المخ على موبايلك، وبعدها بيشتغل من غير نت</div>
+    <select id="bsel" style="width:100%;padding:12px;border-radius:12px;background:#0e1535;color:#fff;border:1px solid #2a3570;font-family:inherit;font-size:15px">
+      <option value="Qwen2.5-1.5B-Instruct-q4f16_1-MLC">متوسط (حوالي 1 جيجا، أذكى)</option>
+      <option value="Qwen2.5-0.5B-Instruct-q4f16_1-MLC">خفيف (حوالي 400 ميجا، أضعف)</option>
+    </select>
+    <div class="pbar"><div id="bbar"></div></div>
+    <div id="bst" style="font-size:13px;opacity:.85;min-height:40px;text-align:center"></div>
+    <button id="bgo" style="width:100%">ابدأ التحميل</button>
+    <div class="sub" style="font-size:11px;text-align:center;margin:0">مبني على نماذج مفتوحة: Qwen2.5 (Alibaba Cloud، Apache-2.0) وWebLLM (MLC AI، Apache-2.0)</div>
+  </div>
+</div>
+
 <div class="scr" id="adm">
   <div class="box">
     <h1 style="font-size:24px">قائمة الأدمن</h1>
@@ -97,13 +116,6 @@ input,textarea{width:100%;padding:12px;border-radius:12px;border:1px solid #2a35
     <button id="tadd">أضف النص</button>
     <button class="s" id="fadd">رفع ملفات نصية من الموبايل</button>
     <input type="file" id="tfile" multiple accept=".pdf,.txt,.md,.json,.csv,.js,.html,.css,.py,.java,.kt,.dart,.xml,.yml,.yaml" style="display:none">
-    <h3>٣) المخ الكبير (نموذج لغوي يفهم)</h3>
-    <select id="llmsel" style="width:100%;padding:12px;border-radius:12px;background:#0e1535;color:#fff;border:1px solid #2a3570;font-family:inherit;font-size:15px">
-      <option value="Qwen2.5-1.5B-Instruct-q4f16_1-MLC">متوسط (حوالي 1 جيجا، أحسن)</option>
-      <option value="Qwen2.5-0.5B-Instruct-q4f16_1-MLC">خفيف (حوالي 400 ميجا، أضعف)</option>
-    </select>
-    <button id="llmbtn">شغّل المخ الكبير (مجاني)</button>
-    <div id="llmst" style="font-size:13px;opacity:.85;white-space:pre-wrap"></div>
     <h3>المصادر</h3>
     <div id="srcs" style="display:flex;flex-direction:column;gap:6px"></div>
     <button class="s" id="clr" style="background:#6b1d1d">مسح كل المعلومات</button>
@@ -113,7 +125,14 @@ input,textarea{width:100%;padding:12px;border-radius:12px;border:1px solid #2a35
 
 <script>
 // ===== إعدادات اختيارية لدخول جوجل (Firebase) =====
-const FIREBASE_CONFIG = {}; // حط هنا apiKey و authDomain و projectId من Firebase
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBHf-3-i_wIQbPKZbeNd3YowdEAqnmKt5s",
+  authDomain: "ai-masre.firebaseapp.com",
+  projectId: "ai-masre",
+  storageBucket: "ai-masre.firebasestorage.app",
+  messagingSenderId: "398002197422",
+  appId: "1:398002197422:web:ca648fbf4c4ca38d0e6e3f"
+};
 const ADMIN_USER = 'زياد', ADMIN_PASS = 'زياد 2424';
 
 const $ = id => document.getElementById(id);
@@ -126,7 +145,7 @@ const pick = a => a[Math.floor(Math.random() * a.length)];
 // ===== اللوجو =====
 const LOGO_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#a855f7"/></linearGradient></defs><polygon points="60,6 108,33 108,87 60,114 12,87 12,33" fill="#0d1433" stroke="url(#g)" stroke-width="5"/><g stroke="#6cf" stroke-width="2" fill="#6cf"><line x1="30" y1="40" x2="60" y2="28"/><line x1="60" y1="28" x2="90" y2="40"/><line x1="30" y1="80" x2="60" y2="92"/><line x1="60" y1="92" x2="90" y2="80"/><circle cx="30" cy="40" r="4"/><circle cx="60" cy="28" r="4"/><circle cx="90" cy="40" r="4"/><circle cx="30" cy="80" r="4"/><circle cx="60" cy="92" r="4"/><circle cx="90" cy="80" r="4"/></g><text x="60" y="72" font-family="Arial" font-size="38" font-weight="bold" text-anchor="middle" fill="url(#g)">AI</text></svg>`;
 const LOGO = 'data:image/svg+xml;utf8,' + encodeURIComponent(LOGO_SVG);
-$('alogo').src = LOGO; $('tlogo').src = LOGO;
+$('alogo').src = LOGO; $('blogo').src = LOGO; $('tlogo').src = LOGO;
 for (let i = 0; i < 6; i++) { const im = document.createElement('img'); im.src = LOGO; $('cube').appendChild(im); }
 
 // ===== الشاشات =====
@@ -172,18 +191,30 @@ $('login').onclick = () => {
 
 let fbReady = false;
 function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
+async function initFB() {
+  if (fbReady) return;
+  await loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js');
+  await loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js');
+  firebase.initializeApp(FIREBASE_CONFIG); fbReady = true;
+}
 $('google').onclick = async () => {
   if (!FIREBASE_CONFIG.apiKey) return fail('دخول جوجل محتاج إعدادات Firebase في أول الكود (FIREBASE_CONFIG)');
   try {
-    if (!fbReady) {
-      await loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js');
-      await loadScript('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js');
-      firebase.initializeApp(FIREBASE_CONFIG); fbReady = true;
+    await initFB();
+    const prov = new firebase.auth.GoogleAuthProvider();
+    try {
+      const r = await firebase.auth().signInWithPopup(prov);
+      ok({ email: (r.user.email || '').toLowerCase(), admin: false });
+    } catch (e) {
+      if (/popup-blocked|operation-not-supported|web-storage/.test(e.code || '')) { LS.set('aim_redirect', 1); await firebase.auth().signInWithRedirect(prov); }
+      else throw e;
     }
-    const r = await firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider());
-    ok({ email: (r.user.email || '').toLowerCase(), admin: false });
   } catch (e) { fail('فشل دخول جوجل: ' + (e.code || e.message)); }
 };
+if (LS.get('aim_redirect', 0) && FIREBASE_CONFIG.apiKey) {
+  LS.set('aim_redirect', 0);
+  initFB().then(() => firebase.auth().getRedirectResult()).then(r => { if (r && r.user) ok({ email: (r.user.email || '').toLowerCase(), admin: false }); }).catch(() => {});
+}
 
 $('out').onclick = () => { LS.set('aim_session', null); session = null; $('msgs').innerHTML = ''; show('auth'); };
 
@@ -429,59 +460,30 @@ function addMsg(who, text, node) {
   $('msgs').appendChild(d); $('msgs').scrollTop = 1e9; return d;
 }
 function remember(r, t) { const h = LS.get(histKey(), []); h.push({ r, t }); LS.set(histKey(), h.slice(-60)); }
-function enterApp() {
-  const lid = LS.get('aim_llm', null); if (lid && !llm) loadLLM(() => {}, lid).catch(() => {});
-  $('admbtn').style.display = session.admin ? 'block' : 'none';
+function openChat() {
   $('msgs').innerHTML = '';
   const h = LS.get(histKey(), []);
   h.forEach(m => addMsg(m.r, m.t));
-  if (!h.length) addMsg('b', 'أهلاً بيك في مصري 👋\nأنا ذكاء اصطناعي مصري اتبرمجت من الصفر، ممكن أغلط بس بتعلم. اتكلم معايا، ابعتلي صورة أقولك شايف إيه، أو قولي "ارسم شمس وجبال".');
+  if (!h.length) addMsg('b', 'أهلاً بيك في مصري 👋\nاسألني في أي حاجة، أو اطلب مني أكتبلك رسالة أو أشرحلك أو أساعدك في برمجة، أو ابعتلي صورة فيها أسئلة وقولي "حلها"، أو قولي "ارسم شمس وجبال".');
   show('app');
 }
-
-const SMALL = [
-  [/(سلام|ازيك|اهلا|هاي|صباح|مساء|هلو|ايه الاخبار)/, ['أهلاً بيك يا باشا! عامل إيه؟', 'يا أهلاً يا غالي! أؤمرني.', 'منور! قولي أقدر أساعدك في إيه؟']],
-  [/(اسمك|انت مين|مين انت)/, ['أنا مصري، ذكاء اصطناعي مصري متبرمج من الصفر 😎', 'اسمي مصري، ابن حتة وابن بلد!']],
-  [/(مين عملك|مين صنعك|مين برمجك)/, ['اتبرمجت من الصفر علشان أكون مجاني ومصري أصلي.']],
-  [/(عامل ايه|اخبارك|كيفك|ازيك عامل)/, ['تمام الحمد لله، وانت؟', 'زي الفل! وانت اخبارك؟']],
-  [/(شكرا|تسلم|مرسي|ميرسي)/, ['العفو يا غالي، ده واجبي!', 'تحت أمرك في أي وقت.']],
-  [/(نكته|فكهني|اضحكني|قولي حاجه تضحك)/, ['واحد راح للدكتور قاله: كل يوم هتمشي ساعة. بعد شهر كلمه قاله: أنا بقيت في أسوان 😂', 'المدرس سأل تلميذ: لو معاك 10 جنيه وإديت أخوك 5 يبقى معاك كام؟ قاله: 10. المدرس: انت مش بتعرف حساب! قاله: وانت مش بتعرف أخويا 😂', 'ليه الكمبيوتر راح للدكتور؟ عشان عنده فيروس 😷😂', 'واحد قال لصاحبه: إيه أحلى حاجة في المدرسة؟ قاله: الفسحة. قاله: وإيه أصعب حاجة؟ قاله: الرجوع منها 😂', 'واحد بخيل قال لابنه: يا ابني التليفزيون بيسحب كهربا كتير، اتفرج من الشباك أحسن 😂', 'مرة واحد دخل مطعم وطلب كشري، الجرسون سأله: هتاكل هنا؟ قاله: لا، هلبسه على دماغي وأمشي 😂', 'قالوله: الدنيا حر، قال: طب اقلع هدومك. قالوله: نقلع ايه؟ قال: الصيف! 😂']],
-  [/(الساعه كام|الساعه كم|الوقت)/, [() => 'الساعة دلوقتي ' + new Date().toLocaleTimeString('ar-EG')]],
-  [/(التاريخ|النهارده ايه|اليوم ايه)/, [() => 'النهارده ' + new Date().toLocaleDateString('ar-EG', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })]],
-  [/(تعمل ايه|بتعمل ايه|مساعده|تقدر)/, ['بدردش معاك، برسملك صور من كلامك ("ارسم بحر وشمس")، بشوف الصور اللي تبعتهالي، وبجاوب من المعلومات اللي الأدمن علمهالي. وتقدر تعلمني: اتعلم: السؤال = الإجابة']],
-  [/(باي|مع السلامه|سلام عليكم ورحمه|تصبح علي خير)/, ['مع السلامة يا غالي!', 'في رعاية الله 👋']],
-  [/^(اه|ايوه|ايوا|تمام|ماشي|اوكي|ok|okay|حاضر|طيب|طب|اها|ايوة)$/, ['ماشي يا باشا 👌', 'تمام! اؤمرني بأي حاجة تانية.', 'حلو كده 😎']],
-  [/(امتحان|امتحانات|ثانويه|مذاكره|هسقط|هرسب|الدرجات)/, ['ربنا يوفقك يا بطل! قسّم المنهج على أيام، وحل أسئلة بعد كل درس، ونام كويس قبل الامتحان 💪', 'المذاكرة بالتدريج هي السر. ابعتلي الكتاب وأنا أساعدك تلخص وتراجع 📚', 'متقلقش، اللي بيتعب بيوصل. قولي المادة اللي واقفة معاك؟']],
-  [/(بتحب ايه|لونك المفضل|اكلتك المفضله|هوايتك)/, ['بحب الكشري والمعلومات الجديدة، وانت؟ 😋', 'هوايتي اتعلم حاجات جديدة منك!']],
-  [/(عمرك كام|عندك كام سنه|انت عندك كام)/, ['انا لسه جديد، لسه مكملتش حتى سنة 😄', 'عمري على قد اللي اتبرمجت فيه، يعني صغنن!']],
-  [/(انت فين|ساكن فين|انت منين)/, ['ساكن جوه موبايلك يا باشا 😂', 'انا ابن المحلة، من جوه الكود!']],
-  [/(تتجوزني|تحبني|بتحبني)/, ['هههه انا برنامج يا غالي، بس صاحبك الجدع دايماً 😂', 'لا يا عم، انا مخطوب للبيانات 😂']],
-  [/(تعبان|مرهق|عايز انام|نعسان|مصدع)/, ['سلامتك يا باشا، ارتاح شوية واشرب مية، الجسم ليه حق عليك 💙', 'خد استراحة وبعدين كمل، مفيش حاجة هتطير.']],
-  [/(صباح الخير)/, ['صباح النور يا باشا! يومك سعيد ☀️', 'صباح الفل! عامل ايه النهارده؟']],
-  [/(مساء الخير)/, ['مساء النور يا غالي 🌙', 'مساء الفل! اؤمرني.']],
-  [/(ايه ده|ايه دا|يا عم|ياعم|يعم)/, ['في ايه يا باشا؟ 😅', 'قول يا كبير، انا سامعك.']],
-  [/(ملل|بحبك|حبيبي|يا صاحبي|يا غالي)/, ['وانت غالي عليا يا صاحبي ❤️', 'ربنا يخليك، قولي محتاج ايه؟']],
-  [/(تعلم نفسك|اتعلم لوحدك|علم نفسك|اتعلم بنفسك|تعلم بنفسك)/, ['حاضر! دلوقتي لو سألتني سؤال معرفوش، هدور عليه في ويكيبيديا بنفسي وأحفظه، ولو ملقيتش هسألك انت وأتعلم منك 😎 (محتاج نت)']],
-  [/(ههه|هههه|😂|🤣|هموت من الضحك)/, ['😂😂 شفت دمي خفيف ازاي!', 'الضحك صحة يا باشا 😄', 'ههههه ايوه كده نورت!']],
-  [/(غبي|هبل|عبيط|مش بتفهم|دمك تقيل|دمك ثقيل|تقيل)/, ['حقك عليا يا باشا 😅 انا لسه بتعلم، هظبطها معاك والله!', 'طب انا غبي بس جدع! اديني فرصة تانية 😄', 'حاضر هخف دمي، بس علمني اكتر وانت هتشوف 😂']],
-  [/(بحبك|وحشتني|انت جميل|انت جامد|انت جدع|برافو|تحفه)/, ['تسلم يا غالي، انت اللي جدع!', 'ده من ذوقك والله 😍', 'ربنا يخليك يا صاحبي!']],
-  [/(زهقان|زهقت|ملل)/, ['زهقان؟ تعالى نلعب: قولي ارسم لي حاجة، او اطلب مني نكتة!', 'طب اضحكك؟ قولي نكتة 😂']],
-  [/(زعلان|حزين|مضايق|مخنوق)/, ['معلش يا غالي، كله هيعدي ان شاء الله. احكيلي مالك؟', 'ربنا يفرحك يا باشا، انا سامعك.']],
-  [/(جعان|عايز اكل|هاكل ايه)/, ['جعان؟ كشري! ولا فول وطعمية؟ مفيش احلى من كده 😋', 'اطلب كشري وانت مطمن، وحط عليه شطة 😂']],
-  [/(الاهلي|الزمالك|ماتش|الكوره)/, ['انت داخل على حته حساسة 😂 انا محايد عشان محدش يزعل مني!', 'الكورة في مصر دين! انت اهلاوي ولا زملكاوي؟']],
-  [/(هزار|هزر|اهزر|بتهزر)/, ['يلا نهزر! بس خد بالك، انا دمي خفيف بس بتعلم 😎', 'هزار ايه يا عم، قولي نكتة وانا اضحك!']],
-  [/(ايه رايك|رايك ايه)/, ['رايي ان الواحد يشتغل ويتعلم وياكل كشري 😂', 'انا مجرد برنامج صغير، بس رايي دايماً: اللي يتعب يوصل!']],
-  [/(انت بتفكر|انت بتحس|انت حي)/, ['انا مش حي، انا برنامج اتبرمج من الصفر، بس بحاول اكون صاحب جدع.', 'بفكر على قد ما برمجوني، يعني شوية بس 😅']],
-];
-function smartFall(text) {
-  const t = text.trim(), short = t.length > 40 ? t.slice(0, 40) + '...' : t, w = pick(['يا باشا', 'يا غالي', 'يا صاحبي', 'يا كبير']);
-  return pick([
-    'مش فاهم قصدك كويس ' + w + '، ممكن توضحها أكتر؟',
-    'قولتلي «' + short + '» وأنا لسه مش متأكد قصدك ايه بالظبط. وضحلي شوية؟',
-    'الموضوع ده لسه مش عندي ' + w + ' 😅 تقدر تعلمهولي: اتعلم: السؤال = الإجابة',
-    'ممم.. سؤال محترم، بس معنديش إجابة ليه دلوقتي. جرب بكلمات تانية، أو ضيف كتاب من الأدمن وأنا أذاكره.',
-    'هههه ايه ده؟ مفهمتش! اسألني حاجة تانية أو قولي نكتة 😂'
-  ]);
+function enterApp() {
+  $('admbtn').style.display = session.admin ? 'block' : 'none';
+  if (llm) openChat(); else bootBrain();
+}
+function bootBrain() {
+  show('boot');
+  const st = $('bst'), bar = $('bbar'), btn = $('bgo'), sel = $('bsel');
+  const saved = LS.get('aim_llm', null); if (saved) sel.value = saved;
+  const run = async () => {
+    btn.disabled = true; sel.disabled = true; st.textContent = 'بجهّز...';
+    try {
+      await loadLLM((t, pc) => { st.textContent = t; bar.style.width = pc + '%'; }, sel.value);
+      LS.set('aim_llm', sel.value); openChat();
+    } catch (e) { st.textContent = 'معرفتش أجهّز المخ: ' + e.message; btn.disabled = false; sel.disabled = false; btn.textContent = 'جرّب تاني'; }
+  };
+  btn.onclick = run;
+  if (saved) run();
 }
 
 function answerFrom(c, q) {
@@ -493,31 +495,24 @@ function answerFrom(c, q) {
   let r = ss[bi].trim(); if (r.length < 60 && ss[bi + 1]) r += ' ' + ss[bi + 1].trim();
   return r.length > 300 ? r.slice(0, 300) + '...' : r;
 }
-let ask = null;
-const QW = /(^|\s)(ايه|مين|ليه|ازاي|فين|امتي|كام|يعني|معني|اشرح|احكي|عن|ما هو|ما هي|هل)(\s|$)/;
-async function wiki(q) {
-  const words = q.replace(/[؟?!.,،]/g, '').split(/\s+/).filter(w => w && !QW.test(' ' + norm(w) + ' ') && !STOP.has(norm(w)));
-  if (!words.length) return null;
-  try {
-    const u = 'https://ar.wikipedia.org/w/api.php?action=query&format=json&origin=*&generator=search&gsrlimit=1&prop=extracts&exintro=1&explaintext=1&exsentences=2&gsrsearch=' + encodeURIComponent(words.join(' '));
-    const j = await (await fetch(u)).json();
-    const pg = j.query && Object.values(j.query.pages)[0];
-    if (!pg || !pg.extract || pg.extract.length < 20) return null;
-    const ans = pg.extract.trim();
-    kb.push({ src: 'ويكيبيديا', text: q.trim() + ' = ' + ans, qa: true }); saveKB();
-    return ans + '\n(المعلومة دي جبتها بنفسي من ويكيبيديا وحفظتها)';
-  } catch (e) { return null; }
+function searchTop(q, k) {
+  const qt = [...new Set(toks(q))]; if (!qt.length) return [];
+  const N = all.length || 1, sc = new Map();
+  qt.forEach(w => { const l = inv.get(w); if (!l) return; const idf = Math.log(1 + N / l.length); l.forEach(i => { const o = sc.get(i) || { s: 0 }; o.s += idf; sc.set(i, o); }); });
+  const arr = []; sc.forEach((o, i) => { const c = all[i]; if (c.qa) arr.push([c, o.s / Math.sqrt(c.set.size + 1)]); });
+  arr.sort((a, b) => b[1] - a[1]); if (!arr.length) return [];
+  return arr.filter(x => x[1] >= arr[0][1] * 0.5).slice(0, k).map(x => x[0]);
+}
+function buildCtx(q) {
+  const rq = toks(q).length < 3 && lastUser ? lastUser + ' ' + q : q;
+  let ctx = searchTop(rq, 4).map(c => c.text.replace(' = ', ': ')).join('\n');
+  const bk = understand(rq, 6, 0.3); if (bk) ctx += (ctx ? '\n' : '') + bk;
+  return ctx.slice(0, 1800);
 }
 async function reply(text) {
   const n = norm(text).trim();
-  if (ask) {
-    const q = ask; ask = null;
-    if (!/^(لا|سيبك|مش عارف)/.test(n)) { kb.push({ src: 'تعليم المحادثة', text: q + ' = ' + text.trim(), qa: true }); saveKB(); return 'تمام اتعلمتها! اسألني تاني وهجاوبك 😎'; }
-    return 'ولا يهمك!';
-  }
   const nmm = text.match(/(?:انا\s+)?اسمي\s+([^\s،.!؟?]+)/);
-  if (nmm) { LS.set('aim_name_' + session.email, nmm[1]); return pick(['اتشرفنا يا ' + nmm[1] + '! 😍', 'يا أهلاً بيك يا ' + nmm[1] + '، منور!']); }
-  if (/(فاكر اسمي|اسمي ايه)/.test(n)) { const x = LS.get('aim_name_' + session.email, null); return x ? 'طبعاً فاكرك يا ' + x + ' 😎' : 'لسه معرفش اسمك، قولي: اسمي كذا'; }
+  if (nmm) LS.set('aim_name_' + session.email, nmm[1]);
   const sm = n.match(/^(لخص|تلخيص|لخصلي)\s*(كتاب)?\s*(.*)$/); if (sm) return summarize(sm[3]);
   const lm = text.match(/^\s*اتعلم\s*[:：]?\s*(.+?)\s*=\s*(.+)$/s);
   if (lm) { kb.push({ src: 'تعليم المستخدمين', text: lm[1].trim() + ' = ' + lm[2].trim(), qa: true }); saveKB(); return 'تمام اتعلمت! جرب اسألني تاني.'; }
@@ -528,25 +523,8 @@ async function reply(text) {
     } catch (e) {}
   }
   if (/(ارسم|رسم|صوره|ولد صوره|تصميم)/.test(n) && !/ايه (ده|دي)/.test(n)) return { draw: text };
-  if (llm) {
-    try {
-      const c0 = search(text); let ctx = (c0 && c0.qa) ? c0.text.replace(' = ', ': ') + '\n' : '';
-      const bk = understand(text, 6, 0.3); if (bk) ctx += bk;
-      return await askLLM(text, ctx.trim());
-    } catch (e) { /* لو حصل خطأ، يكمل بالطريقة العادية */ }
-  }
-  for (const [re, rs] of SMALL) if (re.test(n)) { const r = pick(rs); return typeof r === 'function' ? r() : r; }
-  const c = search(text);
-  if (c && c.qa) return answerFrom(c, text);
-  const u = understand(text); if (u) return u;
-  if (c) return answerFrom(c, text);
-  if (llmLoading) return 'المخ الكبير لسه بيتحمّل (شوف النسبة فوق)، لما يبقى شغال هجاوبك بفهم 🧠';
-  const isQ = QW.test(n);
-  if (isQ) {
-    const w = await wiki(text); if (w) return w;
-    ask = text; return 'معرفش الإجابة دي لسه 😅 لو انت عارفها قولهالي وانا هحفظها واتعلمها (او اكتب: لا).';
-  }
-  return smartFall(text);
+  if (!llm) return 'المخ لسه بيتجهز، ثواني وهرد عليك 🧠';
+  const out = await askLLM(text, buildCtx(text)); lastUser = text; return out;
 }
 
 // ===== توليد الصور (رسم برمجي من الصفر) =====
@@ -606,7 +584,7 @@ function analyze(img) {
 }
 
 // ===== المخ الكبير: نموذج لغوي مفتوح بيشتغل جوا المتصفح (WebLLM) + الكتب كمرجع =====
-let llm = null, llmLoading = false, chatCtx = [];
+let llm = null, llmLoading = false, chatCtx = [], onTok = null, busy = false, lastUser = '';
 function setBrain(t) { const e = $('brain'); if (e) e.textContent = t; }
 async function loadLLM(cb, id) {
   if (llm || llmLoading) return;
@@ -617,29 +595,24 @@ async function loadLLM(cb, id) {
   try {
     setBrain('🧠 بيتحمّل...');
     const wl = await import('https://esm.run/@mlc-ai/web-llm');
-    llm = await wl.CreateMLCEngine(id || 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', { initProgressCallback: p => { tick = Date.now(); const pc = Math.round((p.progress || 0) * 100); setBrain('🧠 ' + pc + '%'); cb((p.text || '') + ' (' + pc + '%)'); } });
+    llm = await wl.CreateMLCEngine(id || 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', { initProgressCallback: p => { tick = Date.now(); const pc = Math.round((p.progress || 0) * 100); setBrain('🧠 ' + pc + '%'); cb((p.text || '') + ' (' + pc + '%)', pc); } });
     setBrain('🧠 شغال');
   } catch (e) { setBrain('🧠 مش شغال'); throw e; }
   finally { llmLoading = false; clearInterval(wd); }
 }
 async function askLLM(q, ctx) {
   const nm = LS.get('aim_name_' + (session ? session.email : ''), null);
-  const sys = 'انت "مصري"، مدرس مصري شاطر ودمه خفيف. اتكلم بالعامية المصرية بس (مش فصحى)، بكلمات زي: ازيك، كده، دلوقتي، عشان، مش، ايه، ده، دي، يا باشا. اشرح ببساطة وبشكل مرتب وجاوب على قد السؤال من غير مقدمات. لو معاك معلومات من الكتاب اعتمد عليها. لو مش متأكد قول كده بصراحة وما تألفش معلومات. لو السؤال بالإنجليزي جاوب بالإنجليزي مع شرح بالمصري.' + (nm ? ' اسم الطالب: ' + nm + '.' : '');
+  const sys = 'انت "مصري"، مساعد ذكاء اصطناعي مصري بيساعد في أي حاجة: أسئلة عامة، كتابة ورسايل، أفكار ونصايح، برمجة، ترجمة، حسابات، شرح، هزار وكلام عادي. اتكلم بالعامية المصرية بس (مش فصحى) وبأسلوب ودود ودمه خفيف، بكلمات زي: ازيك، كده، دلوقتي، عشان، مش، ايه، ده، دي. جاوب على قد السؤال من غير مقدمات، ورتب الإجابة لو طويلة. افهم قصد السؤال حتى لو اتكتب بشكل مختلف عن المعلومات اللي معاك، وجاوب بأسلوبك مش بالنسخ. لو معاك معلومات مناسبة في الرسالة اعتمد عليها، ولو مش مناسبة اتجاهلها واستخدم معلوماتك. لو مش متأكد قول كده بصراحة وما تألفش معلومات. لو السؤال بالإنجليزي جاوب بالإنجليزي، ولو لغة تانية جاوب بنفس اللغة.' + (nm ? ' اسم المستخدم: ' + nm + '.' : '');
   const shots = [{ role: 'user', content: 'عامل ايه؟' }, { role: 'assistant', content: 'الحمد لله تمام يا باشا! وانت اخبارك ايه؟ اؤمرني، اقدر اساعدك في ايه؟' }];
-  const msgs = [{ role: 'system', content: sys }, ...shots, ...chatCtx.slice(-6), { role: 'user', content: (ctx ? 'معلومات من الكتاب:\n' + ctx + '\n\n' : '') + 'السؤال: ' + q }];
-  const r = await llm.chat.completions.create({ messages: msgs, temperature: 0.5, max_tokens: 450 });
-  const a = (r.choices[0].message.content || '').trim();
+  const msgs = [{ role: 'system', content: sys }, ...shots, ...chatCtx.slice(-6), { role: 'user', content: (ctx ? 'معلومات ممكن تفيد:\n' + ctx + '\n\n' : '') + 'السؤال: ' + q }];
+  const params = { messages: msgs, temperature: 0.5, max_tokens: 500 };
+  let a = '';
+  if (onTok) { const stream = await llm.chat.completions.create({ ...params, stream: true }); for await (const ch of stream) { a += (ch.choices[0] && ch.choices[0].delta && ch.choices[0].delta.content) || ''; onTok(a); } }
+  else { const r = await llm.chat.completions.create(params); a = r.choices[0].message.content || ''; }
+  a = a.trim();
   chatCtx.push({ role: 'user', content: q }, { role: 'assistant', content: a });
   return a || 'معرفتش أرد، جرب تسأل بطريقة تانية.';
 }
-$('llmbtn').onclick = async () => {
-  const st = $('llmst');
-  if (llm) { st.textContent = 'المخ الكبير شغال بالفعل ✅'; return; }
-  if (llmLoading) { st.textContent = 'لسه بيتحمّل، شوف النسبة فوق جنب اسم التطبيق وسيبه يخلص.'; return; }
-  try { st.textContent = 'بجهّز... أول مرة بتحمّل النموذج وده بياخد وقت.'; await loadLLM(t => st.textContent = t, $('llmsel').value); st.textContent = 'المخ الكبير شغال ✅ دلوقتي هيرد بفهم.'; LS.set('aim_llm', $('llmsel').value); }
-  catch (e) { st.textContent = 'معرفتش أشغله: ' + e.message; }
-};
-
 // ===== حل الأسئلة من الصور (OCR + حساب + بحث في المعلومات) =====
 const SOLVE = /(حل|جاوب|اجب|اجابه|اجابات|الاجابه)/;
 async function ocr(img) {
@@ -690,23 +663,28 @@ $('file').onchange = e => {
 };
 $('chx').onclick = () => { pend = null; $('chip').style.display = 'none'; };
 function send() {
+  if (busy) return;
   const t = $('inp').value.trim(); if (!t && !pend) return;
   $('inp').value = '';
   const img = pend; pend = null; $('chip').style.display = 'none';
   let node = null; if (img) { node = document.createElement('img'); node.src = img.src; }
   addMsg('u', t, node); remember('u', (img ? '[صورة] ' : '') + t);
+  const el = addMsg('b', '...'); busy = true; $('send').disabled = true;
   setTimeout(async () => {
     let r;
+    onTok = x => { el.textContent = x; $('msgs').scrollTop = 1e9; };
     try { r = img ? (SOLVE.test(norm(t)) ? await solveImg(img) : analyze(img)) : await reply(t); } catch (e) { r = 'حصلت مشكلة صغيرة، جرب تاني.'; }
+    onTok = null; busy = false; $('send').disabled = false;
     if (r && r.draw) {
+      el.remove();
       const cv = drawScene(r.draw), a = document.createElement('a');
       a.textContent = '⬇️ حمّل الصورة'; a.style.cssText = 'color:#8cf;display:block;margin-top:6px;font-size:14px';
       a.href = '#'; a.onclick = ev => { ev.preventDefault(); const l = document.createElement('a'); l.href = cv.toDataURL('image/png'); l.download = 'masry.png'; l.click(); };
       const wrap = document.createElement('div'); wrap.append(cv, a);
-      const mt = cv.unknown ? 'مش عارف أرسم ده بالظبط لسه 😅 بعرف أرسم: إنسان، شارع، عربية، قطة، كلب، بيت، شجر، جبل، بحر، شمس، قمر، نجوم، سحاب، زهور. جرب تجمع منهم، زي: ارسم إنسان في شارع وعربية. دي لوحة تعبيرية مؤقتة 🎨' : 'اتفضل رسمتلك دي 🎨';
+      const mt = cv.unknown ? 'مش عارف أرسم ده بالظبط لسه 😅 بعرف أرسم: إنسان، شارع، عربية، قطة، كلب، بيت، شجر، جبل، بحر، شمس، قمر، نجوم، سحاب، زهور. جرب تجمع منهم. دي لوحة تعبيرية مؤقتة 🎨' : 'اتفضل رسمتلك دي 🎨';
       addMsg('b', mt, wrap); remember('b', mt);
-    } else { addMsg('b', r); remember('b', r); }
-  }, 450);
+    } else { el.textContent = r; remember('b', r); $('msgs').scrollTop = 1e9; }
+  }, 50);
 }
 $('send').onclick = send;
 $('inp').addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
