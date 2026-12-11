@@ -335,7 +335,7 @@ function idxVec(w) {
 function buildUnderstanding() {
   const bk = kb.filter(c => !c.qa), sig = bk.length + ':' + bk.reduce((a, c) => a + c.text.length, 0);
   if (sig === usig) return; usig = sig;
-  sents = []; sinv = new Map(); wv = new Map(); wc = new Map();
+  sents = []; sinv = new Map(); wv = new Map(); wc = new Map(); nnCache.clear();
   bk.forEach(c => c.text.split(/(?<=[.!؟?])\s+|\n+/).forEach(x => { x = x.trim(); if (x.length > 20) { const t = toks(x); if (t.length > 2) sents.push({ src: c.src, text: x, t }); } }));
   sents.forEach((se, si) => {
     const t = se.t;
@@ -348,10 +348,12 @@ function buildUnderstanding() {
   });
 }
 function cosv(a, b) { let d = 0, x = 0, y = 0; for (let i = 0; i < DIM; i++) { d += a[i] * b[i]; x += a[i] * a[i]; y += b[i] * b[i]; } return d / Math.sqrt(x * y || 1); }
+const nnCache = new Map();
 function nearest(w, k) {
+  if (nnCache.has(w)) return nnCache.get(w);
   const v = wv.get(w); if (!v || wc.get(w) < 2) return [];
   const out = []; wv.forEach((u, x) => { if (x === w || wc.get(x) < 3) return; const c = cosv(v, u); if (c > 0.55) out.push([x, c]); });
-  return out.sort((a, b) => b[1] - a[1]).slice(0, k);
+  const res = out.sort((a, b) => b[1] - a[1]).slice(0, k); nnCache.set(w, res); return res;
 }
 function understand(q, lim, thr) {
   if (!sents.length) return null;
@@ -510,7 +512,7 @@ function buildCtx(q) {
   const rq = toks(q).length < 3 && lastUser ? lastUser + ' ' + q : q;
   let ctx = searchTop(rq, 4).map(c => c.text.replace(' = ', ': ')).join('\n');
   const bk = understand(rq, 6, 0.3); if (bk) ctx += (ctx ? '\n' : '') + bk;
-  return ctx.slice(0, 1800);
+  return ctx.slice(0, 1200);
 }
 async function reply(text) {
   const n = norm(text).trim();
@@ -605,7 +607,15 @@ async function loadLLM(cb, id) {
     cb('بحمّل مكتبة التشغيل...', 0);
     const wl = await withTimeout(import('https://esm.run/@mlc-ai/web-llm'), 60000, 'مكتبة التشغيل ما اتحملتش. النت ضعيف أو الموقع محجوب عندك.');
     cb('بحمّل النموذج... على النت البطيء أول نسبة ممكن تتأخر دقايق، ده طبيعي.', 0);
-    llm = await wl.CreateMLCEngine(mid, { initProgressCallback: p => { tick = Date.now(); const pc = Math.round((p.progress || 0) * 100); setBrain('🧠 ' + pc + '%'); cb((p.text || '') + ' (' + pc + '%)', pc); } });
+    const cfg = { initProgressCallback: p => { tick = Date.now(); const pc = Math.round((p.progress || 0) * 100); setBrain('🧠 ' + pc + '%'); cb((p.text || '') + ' (' + pc + '%)', pc); } }, opts = { context_window_size: 2048 };
+    let wk = null, werr = false;
+    try {
+      wk = new Worker(URL.createObjectURL(new Blob(["import { WebWorkerMLCEngineHandler } from 'https://esm.run/@mlc-ai/web-llm'; const h = new WebWorkerMLCEngineHandler(); self.onmessage = m => h.onmessage(m);"], { type: 'text/javascript' })), { type: 'module' });
+      wk.addEventListener('error', () => { werr = true; });
+      await new Promise(r => setTimeout(r, 2500));
+    } catch (e) { werr = true; }
+    if (wk && !werr && wl.CreateWebWorkerMLCEngine) llm = await wl.CreateWebWorkerMLCEngine(wk, mid, cfg, opts);
+    else llm = await wl.CreateMLCEngine(mid, cfg, opts);
     setBrain('🧠 شغال');
   } catch (e) { setBrain('🧠 مش شغال'); throw e; }
   finally { llmLoading = false; clearInterval(wd); }
@@ -614,8 +624,8 @@ async function askLLM(q, ctx) {
   const nm = LS.get('aim_name_' + (session ? session.email : ''), null);
   const sys = 'انت "مصري"، مساعد ذكاء اصطناعي مصري بيساعد في أي حاجة: أسئلة عامة، كتابة ورسايل، أفكار ونصايح، برمجة، ترجمة، حسابات، شرح، هزار وكلام عادي. اتكلم بالعامية المصرية بس (مش فصحى) وبأسلوب ودود ودمه خفيف، بكلمات زي: ازيك، كده، دلوقتي، عشان، مش، ايه، ده، دي. جاوب على قد السؤال من غير مقدمات، ورتب الإجابة لو طويلة. افهم قصد السؤال حتى لو اتكتب بشكل مختلف عن المعلومات اللي معاك، وجاوب بأسلوبك مش بالنسخ. لو معاك معلومات مناسبة في الرسالة اعتمد عليها، ولو مش مناسبة اتجاهلها واستخدم معلوماتك. لو مش متأكد قول كده بصراحة وما تألفش معلومات. لو السؤال بالإنجليزي جاوب بالإنجليزي، ولو لغة تانية جاوب بنفس اللغة.' + (nm ? ' اسم المستخدم: ' + nm + '.' : '');
   const shots = [{ role: 'user', content: 'عامل ايه؟' }, { role: 'assistant', content: 'الحمد لله تمام يا باشا! وانت اخبارك ايه؟ اؤمرني، اقدر اساعدك في ايه؟' }];
-  const msgs = [{ role: 'system', content: sys }, ...shots, ...chatCtx.slice(-6), { role: 'user', content: (ctx ? 'معلومات ممكن تفيد:\n' + ctx + '\n\n' : '') + 'السؤال: ' + q }];
-  const params = { messages: msgs, temperature: 0.5, max_tokens: 500 };
+  const msgs = [{ role: 'system', content: sys }, ...shots, ...chatCtx.slice(-4), { role: 'user', content: (ctx ? 'معلومات ممكن تفيد:\n' + ctx + '\n\n' : '') + 'السؤال: ' + q }];
+  const params = { messages: msgs, temperature: 0.5, max_tokens: 350 };
   let a = '';
   if (onTok) { const stream = await llm.chat.completions.create({ ...params, stream: true }); for await (const ch of stream) { a += (ch.choices[0] && ch.choices[0].delta && ch.choices[0].delta.content) || ''; onTok(a); } }
   else { const r = await llm.chat.completions.create(params); a = r.choices[0].message.content || ''; }
@@ -682,9 +692,10 @@ function send() {
   const el = addMsg('b', '...'); busy = true; $('send').disabled = true;
   setTimeout(async () => {
     let r;
-    onTok = x => { el.textContent = x; $('msgs').scrollTop = 1e9; };
+    let raf = 0, last = '';
+    onTok = x => { last = x; if (!raf) raf = requestAnimationFrame(() => { el.textContent = last; $('msgs').scrollTop = 1e9; raf = 0; }); };
     try { r = img ? (SOLVE.test(norm(t)) ? await solveImg(img) : analyze(img)) : await reply(t); } catch (e) { r = 'حصلت مشكلة صغيرة، جرب تاني.'; }
-    onTok = null; busy = false; $('send').disabled = false;
+    onTok = null; if (raf) cancelAnimationFrame(raf); busy = false; $('send').disabled = false;
     if (r && r.draw) {
       el.remove();
       const cv = drawScene(r.draw), a = document.createElement('a');
