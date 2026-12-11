@@ -96,6 +96,7 @@ button:disabled{opacity:.5}
     </select>
     <div class="pbar"><div id="bbar"></div></div>
     <div id="bst" style="font-size:13px;opacity:.85;min-height:40px;text-align:center"></div>
+    <div id="bt" style="font-size:12px;opacity:.6"></div>
     <button id="bgo" style="width:100%">ابدأ التحميل</button>
     <div class="sub" style="font-size:11px;text-align:center;margin:0">مبني على نماذج مفتوحة: Qwen2.5 (Alibaba Cloud، Apache-2.0) وWebLLM (MLC AI، Apache-2.0)</div>
   </div>
@@ -477,10 +478,12 @@ function bootBrain() {
   const saved = LS.get('aim_llm', null); if (saved) sel.value = saved;
   const run = async () => {
     btn.disabled = true; sel.disabled = true; st.textContent = 'بجهّز...';
+    const t0 = Date.now(), iv = setInterval(() => { $('bt').textContent = '⏱ ' + Math.round((Date.now() - t0) / 1000) + ' ثانية'; }, 1000);
     try {
       await loadLLM((t, pc) => { st.textContent = t; bar.style.width = pc + '%'; }, sel.value);
       LS.set('aim_llm', sel.value); openChat();
     } catch (e) { st.textContent = 'معرفتش أجهّز المخ: ' + e.message; btn.disabled = false; sel.disabled = false; btn.textContent = 'جرّب تاني'; }
+    finally { clearInterval(iv); }
   };
   btn.onclick = run;
   if (saved) run();
@@ -586,6 +589,8 @@ function analyze(img) {
 // ===== المخ الكبير: نموذج لغوي مفتوح بيشتغل جوا المتصفح (WebLLM) + الكتب كمرجع =====
 let llm = null, llmLoading = false, chatCtx = [], onTok = null, busy = false, lastUser = '';
 function setBrain(t) { const e = $('brain'); if (e) e.textContent = t; }
+async function reach(url, ms) { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); try { const r = await fetch(url, { signal: c.signal, cache: 'no-store' }); return r.ok; } catch (e) { return false; } finally { clearTimeout(t); } }
+const withTimeout = (p, ms, msg) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms))]);
 async function loadLLM(cb, id) {
   if (llm || llmLoading) return;
   if (!navigator.gpu) throw new Error('المتصفح ده مش بيدعم WebGPU. جرب كروم حديث على موبايل قوي.');
@@ -594,8 +599,13 @@ async function loadLLM(cb, id) {
   const wd = setInterval(() => { if (Date.now() - tick > 90000) setBrain('🧠 واقف.. النت ضعيف؟'); }, 10000);
   try {
     setBrain('🧠 بيتحمّل...');
-    const wl = await import('https://esm.run/@mlc-ai/web-llm');
-    llm = await wl.CreateMLCEngine(id || 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC', { initProgressCallback: p => { tick = Date.now(); const pc = Math.round((p.progress || 0) * 100); setBrain('🧠 ' + pc + '%'); cb((p.text || '') + ' (' + pc + '%)', pc); } });
+    const mid = id || 'Qwen2.5-1.5B-Instruct-q4f16_1-MLC';
+    cb('بفحص الاتصال بسيرفر النموذج...', 0);
+    if (!(await reach('https://huggingface.co/mlc-ai/' + mid + '/resolve/main/mlc-chat-config.json', 20000))) throw new Error('مش قادر أوصل لموقع HuggingFace اللي بينزل منه النموذج. اتأكد إن النت شغال ومعاك ميجات كفاية، وجرب واي فاي أو شبكة تانية.');
+    cb('بحمّل مكتبة التشغيل...', 0);
+    const wl = await withTimeout(import('https://esm.run/@mlc-ai/web-llm'), 60000, 'مكتبة التشغيل ما اتحملتش. النت ضعيف أو الموقع محجوب عندك.');
+    cb('بحمّل النموذج... على النت البطيء أول نسبة ممكن تتأخر دقايق، ده طبيعي.', 0);
+    llm = await wl.CreateMLCEngine(mid, { initProgressCallback: p => { tick = Date.now(); const pc = Math.round((p.progress || 0) * 100); setBrain('🧠 ' + pc + '%'); cb((p.text || '') + ' (' + pc + '%)', pc); } });
     setBrain('🧠 شغال');
   } catch (e) { setBrain('🧠 مش شغال'); throw e; }
   finally { llmLoading = false; clearInterval(wd); }
